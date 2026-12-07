@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff8f0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>TAF PRF</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#fff8f0; --bg2:#ffffff; --bg3:#f5e6d3;
+    --card:#ffffff; --card2:#fff1e6;
+    --border:#f5dcc4; --border-soft:#faead6;
+    --txt:#2d1810; --muted:#a5786a;
+    --accent:#f97316; --accent2:#ef4444;
+    --ok:#16a34a; --warn:#d97706; --bad:#dc2626;
+    --r:18px;
+    --shadow-sm:0 1px 3px rgba(180,120,80,.08);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%}
+  body{
+    background:var(--bg3); color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;
+    font-size:15px; line-height:1.4;
+    overscroll-behavior-y:contain;
+  }
+
+  /* ============ SPLASH CINEMATOGRÁFICA ============ */
+  #splash{
+    position:fixed; inset:0; z-index:100;
+    background:radial-gradient(circle at 50% 45%,#fb923c 0%,#ef4444 60%,#b91c1c 100%);
+    overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+    transition:opacity .55s ease, transform .55s ease, filter .55s ease;
+  }
+  #splash.hide{opacity:0; transform:scale(1.15); filter:blur(8px); pointer-events:none}
+  #splashCanvas{
+    position:absolute; inset:0;
+    width:100%; height:100%;
+    pointer-events:none;
+  }
+  .splash-stage{
+    position:relative; z-index:2;
+    display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    padding:0 24px; text-align:center;
+  }
+
+  /* ANÉIS */
+  .splash-rings{
+    position:absolute; top:50%; left:50%;
+    width:340px; height:340px;
+    transform:translate(-50%,-50%);
+    pointer-events:none;
+  }
+  .ring{
+    position:absolute; inset:0;
+    border-radius:50%;
+    border:2px solid rgba(255,255,255,.28);
+    opacity:0;
+    animation:ringIn .8s ease forwards, ringSpin 4s linear infinite;
+  }
+  .ring-1{ inset:60px; border-width:1.5px; border-color:rgba(255,255,255,.35);
+           animation-delay:.1s,.1s; animation-duration:1s,3s;}
+  .ring-2{ inset:20px; border-color:rgba(255,255,255,.22);
+           animation-delay:.25s,.25s; animation-duration:1s,4s;
+           animation-direction:normal,reverse;}
+  .ring-3{ inset:-20px; border-width:1px; border-color:rgba(255,255,255,.14);
+           animation-delay:.4s,.4s; animation-duration:1s,6s;}
+  @keyframes ringIn{
+    from{opacity:0; transform:scale(.4) rotate(-45deg)}
+    to{opacity:1; transform:scale(1) rotate(0)}
+  }
+  @keyframes ringSpin{
+    from{transform:rotate(0)}
+    to{transform:rotate(360deg)}
+  }
+
+  /* BARRAS */
+  .splash-bars{
+    position:absolute; bottom:18%; left:50%;
+    transform:translateX(-50%);
+    display:flex; gap:6px; align-items:flex-end;
+    height:60px; pointer-events:none;
+  }
+  .splash-bars span{
+    display:block; width:4px;
+    background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.2));
+    border-radius:2px;
+    height:10%;
+    animation:barPulse 1s ease-in-out infinite;
+    box-shadow:0 0 8px rgba(255,255,255,.4);
+  }
+  .splash-bars span:nth-child(1){animation-delay:0s}
+  .splash-bars span:nth-child(2){animation-delay:.12s}
+  .splash-bars span:nth-child(3){animation-delay:.24s}
+  .splash-bars span:nth-child(4){animation-delay:.36s}
+  .splash-bars span:nth-child(5){animation-delay:.48s}
+  @keyframes barPulse{
+    0%,100%{height:12%}
+    50%{height:100%}
+  }
+
+  /* LOGO LETRAS */
+  .splash-logo{
+    position:relative;
+    display:flex; gap:2px;
+    margin-bottom:14px;
+    font-size:58px; font-weight:900; letter-spacing:-2px;
+    filter:drop-shadow(0 4px 20px rgba(0,0,0,.35));
+  }
+  .splash-logo .letter{
+    display:inline-block;
+    color:#fff8f0;
+    opacity:0;
+    transform:translateY(60px) scale(.6) rotate(-15deg);
+    animation:letterIn .8s cubic-bezier(.34,1.56,.64,1) forwards;
+    text-shadow:0 0 20px rgba(255,255,255,.5), 0 0 60px rgba(255,220,180,.4);
+  }
+  .splash-logo .letter.accent{
+    background:linear-gradient(180deg,#ffffff 0%,#fed7aa 100%);
+    -webkit-background-clip:text; background-clip:text;
+    -webkit-text-fill-color:transparent;
+    filter:drop-shadow(0 0 15px rgba(255,255,255,.6));
+  }
+  .splash-logo .letter.gap{ width:14px; }
+  .splash-logo .letter:nth-child(1){animation-delay:.5s}
+  .splash-logo .letter:nth-child(2){animation-delay:.62s}
+  .splash-logo .letter:nth-child(3){animation-delay:.74s}
+  .splash-logo .letter:nth-child(5){animation-delay:.9s}
+  .splash-logo .letter:nth-child(6){animation-delay:1.02s}
+  .splash-logo .letter:nth-child(7){animation-delay:1.14s}
+  @keyframes letterIn{
+    0%{opacity:0; transform:translateY(60px) scale(.6) rotate(-15deg)}
+    60%{opacity:1; transform:translateY(-8px) scale(1.08) rotate(3deg)}
+    100%{opacity:1; transform:translateY(0) scale(1) rotate(0)}
+  }
+
+  /* LIGHT SWEEP sobre o logo */
+  .splash-logo::after{
+    content:"";
+    position:absolute; top:0; left:-100%;
+    width:100%; height:100%;
+    background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.7) 50%,transparent 70%);
+    mix-blend-mode:overlay;
+    animation:sweep 1.4s 1.6s ease-in-out;
+    pointer-events:none;
+  }
+  @keyframes sweep{
+    0%{left:-100%}
+    100%{left:200%}
+  }
+
+  /* TAGLINE */
+  .splash-tagline{
+    font-size:13px; font-weight:700;
+    color:rgba(255,255,255,.9);
+    letter-spacing:4px; text-transform:uppercase;
+    opacity:0;
+    animation:tagUp .6s 1.7s ease forwards;
+  }
+  @keyframes tagUp{
+    from{opacity:0; transform:translateY(14px)}
+    to{opacity:1; transform:translateY(0)}
+  }
+
+  /* PROGRESSO */
+  .splash-progress{
+    position:absolute; bottom:60px; left:50%;
+    transform:translateX(-50%);
+    width:180px; height:3px;
+    background:rgba(255,255,255,.18);
+    border-radius:99px; overflow:hidden;
+  }
+  .splash-progress-bar{
+    height:100%; width:0%;
+    background:linear-gradient(90deg,#fff8f0,#fed7aa);
+    border-radius:99px;
+    box-shadow:0 0 10px rgba(255,255,255,.6);
+    animation:progressFill 2.6s .3s cubic-bezier(.4,0,.2,1) forwards;
+  }
+  @keyframes progressFill{
+    from{width:0%}
+    to{width:100%}
+  }
+
+  /* FLASH final */
+  #splashFlash{
+    position:absolute; inset:0;
+    background:radial-gradient(circle,#fff 0%,rgba(255,255,255,0) 70%);
+    opacity:0; pointer-events:none;
+    animation:flash 0.5s 2.55s ease-out;
+  }
+  @keyframes flash{
+    0%{opacity:0}
+    40%{opacity:.9}
+    100%{opacity:0}
+  }
+
+  /* ============ SETUP ============ */
+  #setup{
+    position:fixed; inset:0; z-index:90;
+    background:var(--bg);
+    display:none; flex-direction:column;
+    padding:calc(40px + var(--safe-top)) 24px calc(32px + var(--safe-bot));
+    overflow-y:auto;
+  }
+  #setup.active{display:flex}
+  #setup.fade-in{animation:fade .4s ease}
+  .setup-hero{text-align:center; padding:20px 0 24px}
+  .setup-icon{
+    width:80px; height:80px; border-radius:24px;
+    background:linear-gradient(135deg,#fed7aa,#fecaca);
+    display:flex; align-items:center; justify-content:center;
+    font-size:42px; margin:0 auto 20px;
+    box-shadow:0 10px 30px rgba(249,115,22,.2);
+  }
+  .setup-hero h1{font-size:24px; font-weight:800; margin:0 0 8px; color:var(--txt)}
+  .setup-hero p{font-size:14px; color:var(--muted); margin:0; font-weight:500}
+  .setup-label{
+    display:block; font-size:12px; font-weight:700;
+    color:var(--muted); text-transform:uppercase;
+    letter-spacing:.5px; margin:16px 0 8px;
+  }
+  .setup-input{
+    width:100%; background:var(--card);
+    border:1.5px solid var(--border); border-radius:12px;
+    padding:16px; font-size:16px; font-weight:600;
+    color:var(--txt); outline:none; transition:border-color .15s;
+  }
+  .setup-input:focus{border-color:var(--accent)}
+  .setup-hint{font-size:12px; color:var(--muted); margin:8px 0 0; font-weight:500}
+
+  .id-options{
+    display:grid; grid-template-columns:repeat(3,1fr);
+    gap:8px; margin-bottom:10px;
+  }
+  .id-opt{
+    background:var(--card); border:2px solid var(--border);
+    border-radius:14px; padding:16px 8px;
+    font-size:22px; font-weight:800;
+    color:var(--txt); cursor:pointer;
+    text-align:center; font-variant-numeric:tabular-nums;
+    transition:all .15s;
+    box-shadow:var(--shadow-sm);
+  }
+  .id-opt.active{
+    background:rgba(249,115,22,.12);
+    border-color:var(--accent);
+    color:var(--accent);
+    transform:scale(1.03);
+    box-shadow:0 4px 14px rgba(249,115,22,.22);
+  }
+  .id-opt:active{ transform:scale(.97); }
+  .btn-secondary{
+    width:100%; background:transparent;
+    color:var(--accent); border:1.5px solid var(--border);
+    padding:12px; border-radius:12px;
+    font-size:14px; font-weight:700; cursor:pointer;
+    margin-bottom:16px;
+  }
+  .btn-secondary:active{ background:var(--card2); }
+
+  /* ============ APP ============ */
+  #app{
+    max-width:480px; margin:0 auto; min-height:100vh;
+    background:var(--bg); position:relative; overflow:hidden;
+    box-shadow:0 0 60px rgba(180,120,80,.15);
+    display:flex; flex-direction:column;
+    opacity:0; transition:opacity .4s ease;
+  }
+  #app.ready{opacity:1}
+
+  header{
+    padding:calc(14px + var(--safe-top)) 20px 14px;
+    background:linear-gradient(135deg,#fff1e0 0%,#fff8f0 100%);
+    border-bottom:1px solid var(--border);
+    position:sticky; top:0; z-index:5;
+  }
+  header .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  header h1{margin:0; font-size:16px; font-weight:700; letter-spacing:.2px; color:var(--txt)}
+  header h1 span{color:var(--accent)}
+  .avatar{
+    width:36px; height:36px; border-radius:50%;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff; border:none; font-weight:800; font-size:15px;
+    cursor:pointer; display:flex; align-items:center; justify-content:center;
+    box-shadow:0 2px 8px rgba(249,115,22,.3); flex-shrink:0;
+    transition:transform .1s;
+  }
+  .avatar:active{transform:scale(.9)}
+  header .phase{font-size:12px;color:var(--muted);margin-top:4px;font-weight:600}
+
+  main{flex:1; padding:16px 16px calc(120px + var(--safe-bot)); overflow-y:auto}
+  .tab{display:none; animation:fade .25s ease}
+  .tab.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .card{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:var(--r); padding:16px; margin-bottom:12px;
+    box-shadow:var(--shadow-sm);
+  }
+  .card-title{font-size:11px;font-weight:800;color:var(--muted);
+    text-transform:uppercase;letter-spacing:.8px;margin-bottom:10px}
+
+  .workout .head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+  .workout .icon{font-size:28px;line-height:1}
+  .workout .h{font-size:18px;font-weight:800;margin:0;color:var(--txt)}
+  .workout .sub{font-size:12px;color:var(--muted);font-weight:600}
+  .workout ul{margin:8px 0 0;padding:0;list-style:none}
+  .workout li{
+    display:flex;gap:8px;padding:8px 0;font-size:14px;
+    border-bottom:1px solid var(--border-soft);
+  }
+  .workout li:last-child{border-bottom:none}
+  .workout li::before{content:"•";color:var(--accent);font-weight:900}
+
+  .quick{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  .qbtn{
+    background:var(--card); border:1px solid var(--border);
+    border-radius:14px; padding:14px 10px; text-align:left;
+    color:var(--txt); cursor:pointer;
+    display:flex;flex-direction:column;gap:4px;
+    box-shadow:var(--shadow-sm); transition:transform .1s;
+  }
+  .qbtn:active{transform:scale(.97);background:var(--card2)}
+  .qbtn .nome{font-size:12px;color:var(--muted);font-weight:600}
+  .qbtn .val{font-size:18px;font-weight:800;color:var(--txt)}
+  .qbtn .val small{font-size:11px;color:var(--muted);font-weight:500;margin-left:3px}
+
+  .ex-card{
+    background:var(--card);border:1px solid var(--border);
+    border-radius:var(--r);padding:14px;margin-bottom:12px;
+    box-shadow:var(--shadow-sm);
+  }
+  .ex-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
+  .ex-nome{font-size:13px;font-weight:700;color:var(--muted)}
+  .ex-status{
+    font-size:10px;font-weight:800;padding:3px 8px;border-radius:99px;
+    text-transform:uppercase;letter-spacing:.4px;
+  }
+  .ex-status.ok{background:rgba(22,163,74,.12);color:var(--ok)}
+  .ex-status.bad{background:rgba(220,38,38,.10);color:var(--bad)}
+  .ex-status.none{background:rgba(165,120,106,.14);color:var(--muted)}
+  .ex-val{font-size:26px;font-weight:800;margin:2px 0;color:var(--txt)}
+  .ex-val small{font-size:13px;font-weight:500;color:var(--muted);margin-left:4px}
+  .ex-meta{font-size:11px;color:var(--muted);margin-bottom:10px;font-weight:600}
+  .bar{height:6px;background:#f5e6d3;border-radius:99px;overflow:hidden}
+  .bar > i{display:block;height:100%;border-radius:99px;transition:width .6s ease}
+
+  .chart-wrap{
+    background:var(--card);border:1px solid var(--border);
+    border-radius:var(--r);padding:16px 12px 8px;
+    box-shadow:var(--shadow-sm);
+  }
+  .chart-wrap select{
+    background:var(--card2);color:var(--txt);border:1px solid var(--border);
+    border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;width:100%;
+    margin-bottom:10px; outline:none;
+  }
+  .chart-canvas{position:relative;height:220px}
+
+  .hist-item{
+    display:flex;align-items:center;gap:12px;
+    background:var(--card);border:1px solid var(--border);
+    border-radius:14px;padding:12px 14px;margin-bottom:8px;
+    box-shadow:var(--shadow-sm);
+  }
+  .hist-item .dot{width:8px;height:8px;border-radius:99px;background:var(--accent);flex-shrink:0}
+  .hist-info{flex:1;min-width:0}
+  .hist-tipo{font-size:14px;font-weight:700;color:var(--txt)}
+  .hist-data{font-size:11px;color:var(--muted);font-weight:600}
+  .hist-val{font-size:16px;font-weight:800;white-space:nowrap;color:var(--txt)}
+  .hist-del{
+    background:transparent;border:none;color:var(--muted);
+    font-size:20px;padding:6px 10px;cursor:pointer;border-radius:8px;
+  }
+  .hist-del:active{background:rgba(220,38,38,.10);color:var(--bad)}
+
+  .empty{text-align:center;padding:40px 20px;color:var(--muted)}
+  .empty .em{font-size:44px;margin-bottom:10px;opacity:.7}
+  .empty p{margin:0 0 16px;font-size:14px;font-weight:500}
+  .empty b{color:var(--accent)}
+  .empty button{
+    background:var(--accent);color:#fff;border:none;
+    padding:12px 22px;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;
+    box-shadow:0 4px 14px rgba(249,115,22,.28);
+  }
+
+  nav{
+    position:fixed;bottom:0;left:0;right:0;
+    max-width:480px;margin:0 auto;
+    background:rgba(255,248,240,.94);
+    backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-top:1px solid var(--border);
+    padding:8px 8px calc(8px + var(--safe-bot));
+    display:grid;grid-template-columns:repeat(3,1fr);gap:4px;z-index:10;
+  }
+  nav button{
+    background:transparent;border:none;color:var(--muted);
+    padding:8px 4px;border-radius:12px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    font-size:11px;font-weight:700;transition:color .15s;
+  }
+  nav button .ico{font-size:20px;line-height:1}
+  nav button.active{color:var(--accent)}
+  nav button:active{background:rgba(249,115,22,.10)}
+
+  .fab{
+    position:fixed;right:calc(50% - 240px + 16px);bottom:calc(78px + var(--safe-bot));
+    width:56px;height:56px;border-radius:50%;
+    background:linear-gradient(135deg,var(--accent) 0%,var(--accent2) 100%);
+    color:#fff;border:none;font-size:28px;font-weight:700;
+    box-shadow:0 8px 24px rgba(249,115,22,.35);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;z-index:20;
+    transition:transform .15s;
+  }
+  .fab:active{transform:scale(.92)}
+  @media (max-width:480px){.fab{right:16px}}
+
+  .overlay{
+    position:fixed;inset:0;background:rgba(45,24,16,.35);
+    z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;
+    backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);
+  }
+  .overlay.open{opacity:1;pointer-events:auto}
+  .sheet{
+    position:fixed;left:0;right:0;bottom:0;
+    max-width:480px;margin:0 auto;
+    background:var(--bg);border-radius:24px 24px 0 0;
+    padding:20px 20px calc(20px + var(--safe-bot));
+    z-index:40;transform:translateY(100%);
+    transition:transform .28s cubic-bezier(.32,.72,0,1);
+    max-height:85vh;overflow-y:auto;
+    box-shadow:0 -8px 30px rgba(180,120,80,.18);
+  }
+  .sheet.open{transform:translateY(0)}
+  .sheet .grab{width:40px;height:4px;background:var(--border);border-radius:99px;margin:0 auto 16px}
+  .sheet h3{margin:0 0 16px;font-size:18px;font-weight:800;color:var(--txt)}
+  .chips{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px}
+  .chip{
+    background:var(--card);border:1px solid var(--border);
+    color:var(--txt);border-radius:12px;padding:12px;font-size:13px;
+    font-weight:700;cursor:pointer;text-align:center;transition:all .15s;
+  }
+  .chip.active{background:rgba(249,115,22,.12);border-color:var(--accent);color:var(--accent)}
+  .chip:active{transform:scale(.97)}
+  .input-row{display:flex;gap:10px;margin-bottom:8px}
+  .input-row input{
+    flex:1;background:var(--card);color:var(--txt);
+    border:1.5px solid var(--border);border-radius:12px;
+    padding:16px;font-size:24px;font-weight:800;text-align:center;
+    outline:none;
+  }
+  .input-row input:focus{border-color:var(--accent);background:#fffaf4}
+  .input-row input::placeholder{color:var(--muted);opacity:.5}
+  .input-row .unit{
+    display:flex;align-items:center;padding:0 16px;
+    color:var(--muted);font-size:14px;font-weight:700;
+  }
+  .hint{font-size:12px;color:var(--muted);margin-bottom:16px;text-align:center;font-weight:600}
+  .hint b{color:var(--accent)}
+  .btn-primary{
+    width:100%;background:var(--accent);color:#fff;border:none;
+    padding:16px;border-radius:14px;font-size:16px;font-weight:800;
+    cursor:pointer;transition:transform .1s;
+    box-shadow:0 4px 14px rgba(249,115,22,.30);
+  }
+  .btn-primary:active{transform:scale(.98)}
+
+  .toast{
+    position:fixed;bottom:100px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:var(--ok);color:#fff;font-weight:800;font-size:14px;
+    padding:12px 22px;border-radius:99px;z-index:50;
+    opacity:0;pointer-events:none;transition:all .25s;
+    box-shadow:0 8px 24px rgba(22,163,74,.35);
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.err{background:var(--bad);box-shadow:0 8px 24px rgba(220,38,38,.35)}
+</style>
+</head>
+<body>
+
+<!-- ============ SPLASH ============ -->
+<div id="splash">
+  <canvas id="splashCanvas"></canvas>
+
+  <div class="splash-rings">
+    <div class="ring ring-1"></div>
+    <div class="ring ring-2"></div>
+    <div class="ring ring-3"></div>
+  </div>
+
+  <div class="splash-bars">
+    <span></span><span></span><span></span><span></span><span></span>
+  </div>
+
+  <div class="splash-stage">
+    <div class="splash-logo">
+      <span class="letter">T</span>
+      <span class="letter">A</span>
+      <span class="letter">F</span>
+      <span class="letter gap"></span>
+      <span class="letter accent">P</span>
+      <span class="letter accent">R</span>
+      <span class="letter accent">F</span>
+    </div>
+    <div class="splash-tagline">Treine · Evolua · Passe</div>
+  </div>
+
+  <div class="splash-progress"><div class="splash-progress-bar"></div></div>
+  <div id="splashFlash"></div>
+</div>
+
+<!-- ============ SETUP ============ -->
+<div id="setup">
+  <div class="setup-hero">
+    <div class="setup-icon">🏃</div>
+    <h1>Bem-vindo ao TAF PRF</h1>
+    <p>Vamos criar seu perfil</p>
+  </div>
+  <div>
+    <label class="setup-label">Seu nome</label>
+    <input type="text" class="setup-input" id="setupNome" placeholder="Ex: Rafael" maxlength="20" autocomplete="off">
+
+    <label class="setup-label" style="margin-top:22px">Escolha seu ID</label>
+    <p class="setup-hint" style="margin:0 0 12px">Amigos usam o mesmo app com o ID deles. Guarde o seu.</p>
+    <div class="id-options" id="idOptions"></div>
+    <button class="btn-secondary" id="btnRegerar" type="button">🔄 Sortear outros</button>
+
+    <button class="btn-primary" id="setupBtn">Começar</button>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app">
+  <header>
+    <div class="top">
+      <h1>TAF <span>PRF</span></h1>
+      <button class="avatar" id="avatar">R</button>
+    </div>
+    <div class="phase" id="hFase">Adaptação · Semana 1</div>
+  </header>
+
+  <main>
+    <section class="tab active" id="tab-hoje">
+      <div class="card workout" id="workoutCard"></div>
+      <div class="card-title" style="padding:0 4px 10px">Atalhos de registro</div>
+      <div class="quick" id="quickGrid"></div>
+    </section>
+
+    <section class="tab" id="tab-evolucao">
+      <div id="cardsEvolucao"></div>
+      <div class="chart-wrap">
+        <select id="chartSelect"></select>
+        <div class="chart-canvas"><canvas id="chart"></canvas></div>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-historico">
+      <div id="histList"></div>
+    </section>
+  </main>
+
+  <nav>
+    <button class="active" data-tab="hoje"><span class="ico">🎯</span>Hoje</button>
+    <button data-tab="evolucao"><span class="ico">📈</span>Evolução</button>
+    <button data-tab="historico"><span class="ico">📋</span>Histórico</button>
+  </nav>
+
+  <button class="fab" id="fab">+</button>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<div class="sheet" id="sheet">
+  <div class="grab"></div>
+  <h3>Registrar</h3>
+  <div class="chips" id="chips"></div>
+  <div class="input-row">
+    <input type="text" inputmode="decimal" id="inValor" placeholder="0">
+    <div class="unit" id="inUnidade">reps</div>
+  </div>
+  <div class="hint" id="inHint"></div>
+  <button class="btn-primary" id="btnSalvar">Salvar registro</button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============================================================
+   SPLASH — PARTÍCULAS
+   ============================================================ */
+function initSplashParticles(){
+  const canvas = document.getElementById('splashCanvas');
+  const ctx = canvas.getContext('2d');
+  let W, H, dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+  function resize(){
+    W = canvas.width = window.innerWidth * dpr;
+    H = canvas.height = window.innerHeight * dpr;
+    canvas.style.width = window.innerWidth + 'px';
+    canvas.style.height = window.innerHeight + 'px';
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  const particles = [];
+  for (let i = 0; i < 55; i++){
+    const warm = Math.random() > 0.4;
+    particles.push({
+      x: Math.random() * W,
+      y: H + Math.random() * 200,
+      vy: -(0.4 + Math.random() * 1.4) * dpr,
+      vx: (Math.random() - 0.5) * 0.4 * dpr,
+      r: (0.8 + Math.random() * 2.4) * dpr,
+      alpha: 0.25 + Math.random() * 0.6,
+      color: warm ? '255,237,213' : '255,255,255'
+    });
+  }
+
+  let running = true;
+  function frame(){
+    if (!running) return;
+    ctx.clearRect(0, 0, W, H);
+    for (const p of particles){
+      p.x += p.vx;
+      p.y += p.vy;
+      if (p.y < -20){
+        p.y = H + 20;
+        p.x = Math.random() * W;
+      }
+      ctx.beginPath();
+      ctx.shadowBlur = 10 * dpr;
+      ctx.shadowColor = `rgba(${p.color},${p.alpha})`;
+      ctx.fillStyle = `rgba(${p.color},${p.alpha})`;
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    requestAnimationFrame(frame);
+  }
+  frame();
+
+  window.stopSplashParticles = () => { running = false; };
+}
+
+/* ============================================================
+   USUÁRIO
+   ============================================================ */
+const User = {
+  get(){ const r = localStorage.getItem('tafPRF_user'); return r ? JSON.parse(r) : null; },
+  save(u){ localStorage.setItem('tafPRF_user', JSON.stringify(u)); },
+  clear(){ localStorage.removeItem('tafPRF_user'); }
+};
+
+  // ============================================================
+// STORAGE NA NUVEM (VIA APPS SCRIPT)
+// ============================================================
+
+const API_URL = 'https://script.google.com/macros/s/AKfycbxd8fIYGqAzQ9lKQLbASATMFm8Qs7CC9hUgQc2S-iKW3GNvlLpf0gNqYXJf6PoidBlyAg/exec';
+
+const Storage = {
+  // Chave para o cache local, para carregamento instantâneo
+  _cacheKey(){
+    const u = User.get();
+    return u ? `tafPRF_cache_${u.id}` : 'tafPRF_cache_guest';
+  },
+
+  // Carrega do cache local imediatamente para uma experiência fluida
+  load(){
+    const raw = localStorage.getItem(this._cacheKey());
+    if (raw) return JSON.parse(raw);
+    // Se não houver cache, retorna um objeto vazio (será preenchido pela nuvem)
+    return { inicio: new Date().toISOString().slice(0,10), registros: [] };
+  },
+
+  // Salva no cache local
+  save(d){
+    localStorage.setItem(this._cacheKey(), JSON.stringify(d));
+  },
+
+  // Busca os dados da nuvem e atualiza o cache
+  async fetchFromCloud(){
+    const u = User.get();
+    if (!u) return;
+
+    try {
+      const response = await fetch(`${API_URL}?userId=${u.id}`);
+      const result = await response.json();
+
+      if (result.status === 'success') {
+        // A nuvem retorna um array de registros. Precisamos do objeto completo.
+        const cloudData = {
+          inicio: this.load().inicio, // Mantém a data de início local
+          registros: result.records
+        };
+        this.save(cloudData);
+        return cloudData; // Retorna para quem chamou (ex: renderAll)
+      }
+    } catch (error) {
+      console.error('Erro ao buscar dados da nuvem:', error);
+      toast('Não foi possível sincronizar. Usando dados locais.', true);
+    }
+  },
+
+  // Adiciona um registro localmente e envia para a nuvem
+  async addRegistro(tipo, valor){
+    const u = User.get();
+    if (!u) return;
+
+    const d = this.load();
+    const newRecord = {
+      id: Date.now() + Math.random(), // ID único para o registro
+      data: new Date().toISOString(),
+      tipo: tipo,
+      valor: parseFloat(valor)
+    };
+    d.registros.push(newRecord);
+    this.save(d); // Salva no cache local imediatamente
+
+    // Envia para a nuvem em segundo plano
+    try {
+      await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'add',
+          userId: u.id,
+          record: newRecord
+        })
+      });
+    } catch (error) {
+      console.error('Erro ao enviar registro para a nuvem:', error);
+      toast('Registro salvo localmente. Sincronização pendente.', true);
+    }
+  },
+
+  // Remove um registro (localmente e na nuvem - lógica futura)
+  removeRegistro(id){
+    const d = this.load();
+    d.registros = d.registros.filter(r => r.id !== id);
+    this.save(d);
+    // A remoção na nuvem exigiria uma nova ação 'delete' no doPost.
+  }
+};
+
+/* ============================================================
+   DADOS BASE
+   ============================================================ */
+const EXERCICIOS = [
+  { id:'barra',     nome:'Barra Fixa',           un:'reps', idx:3,    meta6:1,    meta12:3,    maior:true,  icone:'💪' },
+  { id:'abdominal', nome:'Abdominal 60s',        un:'reps', idx:31,   meta6:25,   meta12:31,   maior:true,  icone:'🔥' },
+  { id:'salto',     nome:'Impulsão Horizontal',  un:'m',    idx:2.00, meta6:1.85, meta12:2.00, maior:true,  icone:'🦘', dec:true },
+  { id:'shuttle',   nome:'Shuttle Run',          un:'s',    idx:13.0, meta6:14.5, meta12:13.0, maior:false, icone:'⚡', dec:true },
+  { id:'corrida',   nome:'Corrida 12 min',       un:'m',    idx:2300, meta6:2000, meta12:2300, maior:true,  icone:'🏃' },
+];
+
+const TREINOS = {
+  0:{ titulo:'Recuperação', sub:'Caminhada leve + mobilidade', icone:'🌿',
+      itens:['30 min de caminhada leve','Mobilidade de quadril e tornozelo','Alongamento geral'] },
+  1:{ titulo:'Força A', sub:'30 min · Barra + core', icone:'💪',
+      itens:['Aquecimento 5 min','Barra 4x3 (negativas/assistidas)','Abdominal remador 3x20–30s','Prancha 3x20–30s','Mobilidade 5 min'] },
+  2:{ titulo:'Corrida base', sub:'30 min · Esteira ou rua', icone:'🏃',
+      itens:['Aquecimento 5 min','20 min trote/caminhada','Volta à calma 5 min'] },
+  3:{ titulo:'Força B', sub:'30 min · Pernas + barra', icone:'🦵',
+      itens:['Aquecimento 5 min','Barra 4x3','Agachamento 3x12','Afundo 2x10 (cada perna)','Salto vertical 3x5','Core + mobilidade'] },
+  4:{ titulo:'Corrida leve', sub:'30 min · Ritmo confortável', icone:'🚶',
+      itens:['Aquecimento 5 min','15–20 min trote leve','Mobilidade 5 min'] },
+  5:{ titulo:'Técnica TAF', sub:'30 min · Shuttle + salto', icone:'⚡',
+      itens:['Aquecimento 5 min','Shuttle run 4–6 tiros técnicos','Impulsão horizontal 3x5','Abdominal 2x30s','Mobilidade'] },
+  6:{ titulo:'Sessão principal', sub:'50–60 min · Sábado', icone:'🔥',
+      itens:['Aquecimento 10 min','Corrida principal (conforme fase)','Circuito leve dos testes','Técnica de salto/shuttle'] },
+};
+
+const FASES = [
+  { ate:2,  nome:'Adaptação' },
+  { ate:4,  nome:'Base' },
+  { ate:6,  nome:'Força específica' },
+  { ate:8,  nome:'Resistência específica' },
+  { ate:10, nome:'Intensificação' },
+  { ate:11, nome:'Polimento' },
+  { ate:12, nome:'Taper' },
+];
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+const fmt = (n, dec) => dec ? Number(n).toFixed(2).replace('.', ',') : Math.round(Number(n));
+const fmtData = iso => {
+  const d = new Date(iso);
+  return d.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' }) + ' · ' +
+         d.toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' });
+};
+
+function semanaAtual(){
+  const d = Storage.load();
+  const inicio = new Date(d.inicio + 'T00:00:00');
+  const dias = Math.floor((new Date() - inicio) / 86400000);
+  return Math.max(1, Math.floor(dias/7) + 1);
+}
+function faseAtual(){
+  const s = semanaAtual();
+  return (FASES.find(f => s <= f.ate) || FASES[FASES.length-1]).nome;
+}
+function melhor(tipoId){
+  const ex = EXERCICIOS.find(e => e.id === tipoId);
+  const regs = Storage.load().registros.filter(r => r.tipo === tipoId);
+  if (!regs.length) return null;
+  return regs.reduce((best, r) =>
+    ex.maior ? (r.valor > best ? r.valor : best) : (r.valor < best ? r.valor : best),
+    regs[0].valor);
+}
+function pctMeta(tipoId){
+  const ex = EXERCICIOS.find(e => e.id === tipoId);
+  const m = melhor(tipoId);
+  if (m === null) return 0;
+  const p = ex.maior ? (m / ex.idx) * 100 : (ex.idx / m) * 100;
+  return Math.min(100, Math.round(p));
+}
+
+/* ============================================================
+   RENDER — HOJE
+   ============================================================ */
+function renderHoje(){
+  const dia = new Date().getDay();
+  const t = TREINOS[dia];
+  $('#workoutCard').innerHTML = `
+    <div class="head">
+      <div class="icon">${t.icone}</div>
+      <div>
+        <p class="h">${t.titulo}</p>
+        <div class="sub">${t.sub}</div>
+      </div>
+    </div>
+    <ul>${t.itens.map(i => `<li>${i}</li>`).join('')}</ul>
+  `;
+
+  $('#quickGrid').innerHTML = EXERCICIOS.map(ex => {
+    const m = melhor(ex.id);
+    return `<button class="qbtn" data-tipo="${ex.id}">
+      <span class="nome">${ex.icone} ${ex.nome}</span>
+      <span class="val">${m === null ? '—' : fmt(m, ex.dec)}<small>${m===null?'sem registro':ex.un}</small></span>
+    </button>`;
+  }).join('');
+
+  $$('#quickGrid .qbtn').forEach(b => b.onclick = () => abrirSheet(b.dataset.tipo));
+
+  const u = User.get();
+  $('#hFase').textContent = u
+    ? `Olá, ${u.nome} · Semana ${semanaAtual()} · ${faseAtual()}`
+    : `Semana ${semanaAtual()} · ${faseAtual()}`;
+}
+
+/* ============================================================
+   RENDER — EVOLUÇÃO
+   ============================================================ */
+function renderEvolucao(){
+  $('#cardsEvolucao').innerHTML = EXERCICIOS.map(ex => {
+    const m = melhor(ex.id);
+    const p = pctMeta(ex.id);
+    const status = m === null ? 'none' : (p >= 100 ? 'ok' : 'bad');
+    const statusTxt = m === null ? 'Sem registro' : (p >= 100 ? 'Apto' : 'Abaixo');
+    const cor = p >= 100 ? 'var(--ok)' : p >= 70 ? 'var(--warn)' : 'var(--bad)';
+    return `<div class="ex-card">
+      <div class="ex-top">
+        <span class="ex-nome">${ex.icone} ${ex.nome}</span>
+        <span class="ex-status ${status}">${statusTxt}</span>
+      </div>
+      <div class="ex-val">${m === null ? '—' : fmt(m, ex.dec)}<small>${m===null?'':ex.un}</small></div>
+      <div class="ex-meta">Índice PRF: ${fmt(ex.idx, ex.dec)} ${ex.un} · Meta sem 12: ${fmt(ex.meta12, ex.dec)}</div>
+      <div class="bar"><i style="width:${p}%;background:${cor}"></i></div>
+    </div>`;
+  }).join('');
+
+  const sel = $('#chartSelect');
+  if (!sel.options.length){
+    sel.innerHTML = EXERCICIOS.map(e => `<option value="${e.id}">${e.nome}</option>`).join('');
+    sel.onchange = () => renderChart(sel.value);
+  }
+  renderChart(sel.value || EXERCICIOS[0].id);
+}
+
+let CHART = null;
+function renderChart(tipoId){
+  const ex = EXERCICIOS.find(e => e.id === tipoId);
+  const regs = Storage.load().registros
+    .filter(r => r.tipo === tipoId)
+    .sort((a,b) => new Date(a.data) - new Date(b.data));
+
+  const labels = regs.map(r => {
+    const d = new Date(r.data);
+    return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+  });
+  const valores = regs.map(r => r.valor);
+  const lineIdx = regs.map(() => ex.idx);
+
+  if (CHART) CHART.destroy();
+  if (!regs.length){
+    CHART = new Chart($('#chart'), {
+      type:'line',
+      data:{ labels:['Sem dados'], datasets:[{ data:[0], borderColor:'#f5dcc4' }] },
+      options:{ plugins:{legend:{display:false}}, scales:{x:{display:false}, y:{display:false}} }
+    });
+    return;
+  }
+  CHART = new Chart($('#chart'), {
+    type:'line',
+    data:{
+      labels,
+      datasets:[
+        { label: ex.nome, data: valores, borderColor:'#f97316',
+          backgroundColor:'rgba(249,115,22,.14)', tension:.35, fill:true,
+          borderWidth:2.5, pointRadius:3.5, pointBackgroundColor:'#f97316',
+          pointBorderColor:'#fff', pointBorderWidth:1.5 },
+        { label:'Índice PRF', data: lineIdx, borderColor:'#16a34a',
+          borderDash:[6,4], pointRadius:0, borderWidth:1.5, fill:false }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{ legend:{ labels:{ color:'#a5786a', font:{size:11, weight:'600'}, boxWidth:12 } } },
+      scales:{
+        x:{ grid:{display:false}, ticks:{ color:'#a5786a', font:{size:10} } },
+        y:{ grid:{ color:'#faead6' }, ticks:{ color:'#a5786a', font:{size:10} } }
+      }
+    }
+  });
+}
+
+/* ============================================================
+   RENDER — HISTÓRICO
+   ============================================================ */
+function renderHistorico(){
+  const regs = Storage.load().registros.slice().sort((a,b) => new Date(b.data) - new Date(a.data));
+  if (!regs.length){
+    $('#histList').innerHTML = `
+      <div class="empty">
+        <div class="em">📋</div>
+        <p>Nenhum registro ainda.<br>Toque no <b>+</b> para começar.</p>
+        <button onclick="carregarDemo()">Ver com dados de exemplo</button>
+      </div>`;
+    return;
+  }
+  $('#histList').innerHTML = regs.map(r => {
+    const ex = EXERCICIOS.find(e => e.id === r.tipo);
+    return `<div class="hist-item">
+      <span class="dot"></span>
+      <div class="hist-info">
+        <div class="hist-tipo">${ex ? ex.icone+' '+ex.nome : r.tipo}</div>
+        <div class="hist-data">${fmtData(r.data)}</div>
+      </div>
+      <div class="hist-val">${fmt(r.valor, ex && ex.dec)} <small style="font-size:11px;color:var(--muted)">${ex?ex.un:''}</small></div>
+      <button class="hist-del" onclick="excluir(${r.id})">×</button>
+    </div>`;
+  }).join('');
+}
+
+window.excluir = id => {
+  if (!confirm('Excluir este registro?')) return;
+  Storage.removeRegistro(id);
+  renderAll();
+  toast('Registro excluído');
+};
+
+window.carregarDemo = () => {
+  const hoje = Date.now();
+  const demo = [
+    { tipo:'barra',     valor:0 },
+    { tipo:'barra',     valor:1, diasAtras:30 },
+    { tipo:'abdominal', valor:18 },
+    { tipo:'abdominal', valor:22, diasAtras:30 },
+    { tipo:'salto',     valor:1.65 },
+    { tipo:'salto',     valor:1.78, diasAtras:30 },
+    { tipo:'shuttle',   valor:16.2 },
+    { tipo:'shuttle',   valor:15.1, diasAtras:30 },
+    { tipo:'corrida',   valor:1600 },
+    { tipo:'corrida',   valor:1850, diasAtras:30 },
+  ];
+  const d = Storage.load();
+  demo.forEach((x, i) => {
+    d.registros.push({
+      id: Date.now() + i,
+      data: new Date(hoje - (x.diasAtras || 0) * 86400000 - i*3600000).toISOString(),
+      tipo: x.tipo,
+      valor: x.valor
+    });
+  });
+  Storage.save(d);
+  renderAll();
+  toast('Dados de exemplo carregados');
+};
+
+/* ============================================================
+   SHEET DE REGISTRO
+   ============================================================ */
+let sheetTipo = 'barra';
+function abrirSheet(tipo){
+  sheetTipo = tipo || 'barra';
+  atualizarChips();
+  atualizarInput();
+  $('#inValor').value = '';
+  $('#overlay').classList.add('open');
+  $('#sheet').classList.add('open');
+  setTimeout(() => $('#inValor').focus(), 300);
+}
+function fecharSheet(){
+  $('#overlay').classList.remove('open');
+  $('#sheet').classList.remove('open');
+}
+function atualizarChips(){
+  $('#chips').innerHTML = EXERCICIOS.map(ex =>
+    `<button class="chip ${ex.id===sheetTipo?'active':''}" data-id="${ex.id}">${ex.icone} ${ex.nome}</button>`
+  ).join('');
+  $$('#chips .chip').forEach(c => c.onclick = () => {
+    sheetTipo = c.dataset.id;
+    atualizarChips();
+    atualizarInput();
+  });
+}
+function atualizarInput(){
+  const ex = EXERCICIOS.find(e => e.id === sheetTipo);
+  $('#inUnidade').textContent = ex.un;
+  const m = melhor(ex.id);
+  $('#inHint').innerHTML = m === null
+    ? `Índice PRF: <b>${fmt(ex.idx, ex.dec)} ${ex.un}</b>`
+    : `Melhor atual: <b>${fmt(m, ex.dec)} ${ex.un}</b> · Índice PRF: <b>${fmt(ex.idx, ex.dec)} ${ex.un}</b>`;
+}
+
+$('#overlay').onclick = fecharSheet;
+$('#fab').onclick = () => abrirSheet('barra');
+$('#btnSalvar').onclick = () => {
+  const v = $('#inValor').value.replace(',', '.');
+  if (!v || isNaN(parseFloat(v))){ toast('Digite um valor válido', true); return; }
+  Storage.addRegistro(sheetTipo, v);
+  fecharSheet();
+  renderAll();
+  toast('Registrado ✓');
+};
+
+/* ============================================================
+   NAVEGAÇÃO
+   ============================================================ */
+$$('nav button').forEach(b => b.onclick = () => {
+  $$('nav button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  $$('.tab').forEach(t => t.classList.remove('active'));
+  $('#tab-' + b.dataset.tab).classList.add('active');
+  $('main').scrollTop = 0;
+});
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+let toastTimer;
+function toast(msg, err){
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.toggle('err', !!err);
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+/* ============================================================
+   RENDER GERAL
+   ============================================================ */
+function renderAll(){
+  renderHoje();
+  renderEvolucao();
+  renderHistorico();
+}
+
+/* ============================================================
+   SUGESTÃO DE ID
+   ============================================================ */
+let selectedId = null;
+let currentIds = [];
+
+function gerarIdUnico(usados){
+  let tentativas = 0;
+  while (tentativas < 200){
+    const id = String(Math.floor(Math.random() * 900) + 100);
+    if (!usados.has(id) && !localStorage.getItem(`tafPRF_data_${id}`)){
+      return id;
+    }
+    tentativas++;
+  }
+  return String(Math.floor(Math.random() * 900) + 100);
+}
+
+function gerar3Ids(){
+  const usados = new Set();
+  const out = [];
+  for (let i = 0; i < 3; i++){
+    const id = gerarIdUnico(usados);
+    usados.add(id);
+    out.push(id);
+  }
+  return out;
+}
+
+function renderIdOptions(){
+  currentIds = gerar3Ids();
+  selectedId = currentIds[0];
+  const el = document.getElementById('idOptions');
+  el.innerHTML = currentIds.map((id, i) =>
+    `<button type="button" class="id-opt ${i===0?'active':''}" data-id="${id}">${id}</button>`
+  ).join('');
+  el.querySelectorAll('.id-opt').forEach(b => {
+    b.onclick = () => {
+      selectedId = b.dataset.id;
+      el.querySelectorAll('.id-opt').forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+    };
+  });
+}
+
+/* ============================================================
+   FLUXO: SPLASH → SETUP → APP
+   ============================================================ */
+function showApp(){
+  const u = User.get();
+  if (!u){ showSetup(); return; }
+  document.getElementById('app').classList.add('ready');
+  const avatar = document.getElementById('avatar');
+  avatar.textContent = u.nome.charAt(0).toUpperCase();
+  avatar.onclick = () => {
+    if (confirm(`Olá, ${u.nome}!\nID: ${u.id}\n\nDeseja trocar de usuário?`)) {
+      User.clear();
+      location.reload();
+    }
+  };
+  renderAll();
+}
+
+function showSetup(){
+  const el = document.getElementById('setup');
+  el.classList.add('active');
+  el.classList.add('fade-in');
+  renderIdOptions();
+  setTimeout(() => document.getElementById('setupNome').focus(), 300);
+}
+
+function completeSetup(){
+  const nome = document.getElementById('setupNome').value.trim();
+  if (nome.length < 2){ alert('Digite seu nome (mínimo 2 letras).'); return; }
+  if (!selectedId){ alert('Escolha um ID.'); return; }
+
+  const user = { nome, id: selectedId, criadoEm: new Date().toISOString() };
+  User.save(user);
+
+  // Migração de dados antigos
+  const oldKey = 'tafPRF_v1';
+  const newKey = `tafPRF_data_${selectedId}`;
+  if (localStorage.getItem(oldKey) && !localStorage.getItem(newKey)){
+    localStorage.setItem(newKey, localStorage.getItem(oldKey));
+    localStorage.removeItem(oldKey);
+  }
+
+  document.getElementById('setup').classList.remove('active');
+  document.getElementById('app').classList.add('ready');
+  showApp();
+}
+
+document.getElementById('setupBtn').onclick = completeSetup;
+document.getElementById('btnRegerar').onclick = renderIdOptions;
+document.getElementById('setupNome').addEventListener('keydown', e => {
+  if (e.key === 'Enter') completeSetup();
+});
+
+// ============================================================
+// BOOT ATUALIZADO
+// ============================================================
+(async function boot(){
+  initSplashParticles();
+
+  // Garante que o splash dure um tempo mínimo para a animação
+  const splashPromise = new Promise(resolve => setTimeout(resolve, 3000));
+
+  // Inicia a busca de dados da nuvem em paralelo
+  const dataPromise = (async () => {
+    if (User.get()) {
+      // Se o usuário já está logado, busca os dados da nuvem
+      await Storage.fetchFromCloud();
+    }
+  })();
+
+  // Espera o splash e a busca de dados terminarem
+  await Promise.all([splashPromise, dataPromise]);
+
+  // Agora, esconde o splash e mostra o app
+  document.getElementById('splash').classList.add('hide');
+  if (window.stopSplashParticles) window.stopSplashParticles();
+  
+  setTimeout(() => {
+    document.getElementById('splash').style.display = 'none';
+    if (User.get()) showApp();
+    else showSetup();
+  }, 560);
+})();
+</script>
+</body>
+</html>
