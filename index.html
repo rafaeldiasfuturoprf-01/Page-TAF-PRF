@@ -838,20 +838,14 @@ async function completeSetupExisting(){
   btn.disabled = true;
   btn.textContent = 'Verificando…';
 
-  // Nome: do registro local ou genérico
   const nome = Names.get(id) || `Atleta ${id}`;
   User.save({ nome, id, criadoEm: new Date().toISOString() });
 
-  const cloud = await Storage.fetchFromCloud();
+  // Busca da nuvem em segundo plano (sem bloquear a abertura)
+  await Storage.fetchFromCloud();
 
   btn.disabled = false;
   btn.textContent = 'Entrar com este ID';
-
-  if (cloud && cloud.registros.length > 0){
-    alert(`Bem-vindo de volta!\n\nEncontramos ${cloud.registros.length} registro(s) com o ID ${id}.`);
-  } else {
-    alert(`ID ${id} ainda não tem registros.\n\nVocê pode começar a treinar agora.`);
-  }
 
   document.getElementById('setup').classList.remove('active');
   document.getElementById('app').classList.add('ready');
