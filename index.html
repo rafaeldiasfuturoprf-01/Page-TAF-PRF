@@ -463,17 +463,57 @@ const Storage = {
   },
 
   async saveName(id, nome){
+    const payload = JSON.stringify({ action: 'setName', userId: id, nome: nome });
+    let ok = false;
+
+    // Tentativa 1: POST normal, lê resposta
     try {
-      const payload = JSON.stringify({ action: 'setName', userId: id, nome: nome });
-      await fetch(API_URL, {
+      const response = await fetch(API_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: payload
       });
-      this._log('SETNAME', `id=${id} nome=${nome}`);
+      const text = await response.text();
+      this._log('SETNAME', `status ${response.status} | ${text.slice(0, 200)}`);
+      try {
+        const r = JSON.parse(text);
+        ok = r.status === 'success';
+      } catch(e){
+        this._log('SETNAME-PARSE', 'resposta não-JSON');
+      }
     } catch (e) {
       this._log('SETNAME-ERRO', String(e));
     }
+
+    // Tentativa 2: fallback no-cors (chega mas não lê resposta)
+    if (!ok){
+      try {
+        this._log('SETNAME-NOCORS', 'enviando fallback');
+        await fetch(API_URL, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: payload
+        });
+        ok = true;
+      } catch (e) {
+        this._log('SETNAME-NOCORS-ERRO', String(e));
+      }
+    }
+
+    // Fila de pendentes
+    const pend = JSON.parse(localStorage.getItem('tafPRF_names_pending') || '{}');
+    if (!ok){
+      pend[id] = nome;
+      localStorage.setItem('tafPRF_names_pending', JSON.stringify(pend));
+      this._log('SETNAME-PENDENTE', `id=${id} guardado para reenvio`);
+    } else if (pend[id]){
+      delete pend[id];
+      localStorage.setItem('tafPRF_names_pending', JSON.stringify(pend));
+    }
+
+    return ok;
+  },
   },
 
   async getCloudName(id){
@@ -489,6 +529,18 @@ const Storage = {
       return null;
     }
   },
+
+  async flushPendingNames(){
+    const pend = JSON.parse(localStorage.getItem('tafPRF_names_pending') || '{}');
+    const ids = Object.keys(pend);
+    if (!ids.length) return;
+    this._log('FLUSH', `reenviando ${ids.length} nome(s) pendente(s)`);
+    for (const id of ids){
+      await this.saveName(id, pend[id]);
+    }
+  },
+
+  
   removeRegistro(id){
     const d = this.load();
     d.registros = d.registros.filter(r => r.id !== id);
@@ -833,7 +885,7 @@ $$('.setup-tab').forEach(tab => {
 });
 
 /* ============================================================ CRIAR PERFIL NOVO ============================================================ */
-function completeSetupNew(){
+async function completeSetupNew(){
   const nome = document.getElementById('setupNome').value.trim();
   if (nome.length < 2){ alert('Digite seu nome (mínimo 2 letras).'); return; }
   if (!selectedId){ alert('Escolha um ID.'); return; }
@@ -841,7 +893,7 @@ function completeSetupNew(){
   const user = { nome, id: selectedId, criadoEm: new Date().toISOString() };
   User.save(user);
   Names.set(selectedId, nome);
-  Storage.saveName(selectedId, nome);   // ← NOVA LINHA
+  await Storage.saveName(selectedId, nome);   // ← com await, e função async
 
   const oldKey = 'tafPRF_v1';
   const newKey = `tafPRF_data_${selectedId}`;
@@ -947,13 +999,31 @@ document.getElementById('setupIdExisting').addEventListener('keydown', e => {
 /* ============================================================ BOOT ============================================================ */
 (async function boot(){
   initSplashParticles();
+
   const splashPromise = new Promise(r => setTimeout(r, 3000));
+
   const dataPromise = (async () => {
+    await Storage.flushPendingNames();
     if (User.get()) await Storage.fetchFromCloud();
   })();
-  await Promise.all([splashPromise, dataPromise]);
+
+  const fixNamePromise = (async () => {
+    const u = User.get();
+    if (!u) return;
+    if (u.nome && !u.nome.startsWith('Atleta ')) return;
+    const cloudNome = await Storage.getCloudName(u.id);
+    if (cloudNome && !cloudNome.startsWith('Atleta ')){
+      u.nome = cloudNome;
+      User.save(u);
+      Names.set(u.id, cloudNome);
+    }
+  })();
+
+  await Promise.all([splashPromise, dataPromise, fixNamePromise]);
+
   document.getElementById('splash').classList.add('hide');
   if (window.stopSplashParticles) window.stopSplashParticles();
+
   setTimeout(() => {
     document.getElementById('splash').style.display = 'none';
     if (User.get()) showApp();
