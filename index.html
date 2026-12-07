@@ -246,14 +246,18 @@
     <button class="btn-primary" id="setupBtn">Começar</button>
   </div>
 
-<!-- MODO: JÁ TENHO ID -->
-<div id="setupModeExisting" style="display:none">
-  <label class="setup-label">Seu ID (3 números)</label>
-  <input type="text" class="setup-input id-input" id="setupIdExisting" inputmode="numeric" placeholder="000" maxlength="3" autocomplete="off">
-  <p class="setup-hint">Digite o ID que você recebeu quando criou o perfil.</p>
+  <!-- MODO: JÁ TENHO ID -->
+  <div id="setupModeExisting" style="display:none">
+    <label class="setup-label">Seu ID (3 números)</label>
+    <input type="text" class="setup-input id-input" id="setupIdExisting" inputmode="numeric" placeholder="000" maxlength="3" autocomplete="off">
+    <p class="setup-hint">Digite o ID que você recebeu quando criou o perfil.</p>
 
-  <button class="btn-primary" id="btnEntrar" style="margin-top:24px">Entrar com este ID</button>
-</div>
+    <label class="setup-label" style="margin-top:22px">Seu nome <span style="color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0">(opcional)</span></label>
+    <input type="text" class="setup-input" id="setupNomeExisting" placeholder="Ex: Rafael" maxlength="20" autocomplete="off">
+    <p class="setup-hint">Preencha apenas se o app mostrar "Atleta [seu ID]".</p>
+
+    <button class="btn-primary" id="btnEntrar" style="margin-top:24px">Entrar com este ID</button>
+  </div>
 </div>
 
 <div id="app">
@@ -363,9 +367,7 @@ const User = {
   clear(){ localStorage.removeItem('tafPRF_user'); }
 };
 
-  /* ============================================================
-   REGISTRO LOCAL DE NOMES (para "Já tenho ID")
-   ============================================================ */
+/* ============================================================ NOMES LOCAIS ============================================================ */
 const Names = {
   _key: 'tafPRF_names',
   _load(){ try { return JSON.parse(localStorage.getItem(this._key) || '{}'); } catch(e){ return {}; } },
@@ -394,6 +396,7 @@ const Storage = {
     dbg.unshift({ t: new Date().toISOString(), titulo, msg });
     localStorage.setItem('tafPRF_debug', JSON.stringify(dbg.slice(0, 15)));
   },
+
   async fetchFromCloud(){
     const u = User.get();
     if (!u) return null;
@@ -416,6 +419,7 @@ const Storage = {
       return null;
     }
   },
+
   async addRegistro(tipo, valor){
     const u = User.get();
     if (!u) return { ok: false, msg: 'Sem usuário' };
@@ -466,7 +470,6 @@ const Storage = {
     const payload = JSON.stringify({ action: 'setName', userId: id, nome: nome });
     let ok = false;
 
-    // Tentativa 1: POST normal, lê resposta
     try {
       const response = await fetch(API_URL, {
         method: 'POST',
@@ -485,7 +488,6 @@ const Storage = {
       this._log('SETNAME-ERRO', String(e));
     }
 
-    // Tentativa 2: fallback no-cors (chega mas não lê resposta)
     if (!ok){
       try {
         this._log('SETNAME-NOCORS', 'enviando fallback');
@@ -501,7 +503,6 @@ const Storage = {
       }
     }
 
-    // Fila de pendentes
     const pend = JSON.parse(localStorage.getItem('tafPRF_names_pending') || '{}');
     if (!ok){
       pend[id] = nome;
@@ -513,7 +514,6 @@ const Storage = {
     }
 
     return ok;
-  },
   },
 
   async getCloudName(id){
@@ -540,7 +540,6 @@ const Storage = {
     }
   },
 
-  
   removeRegistro(id){
     const d = this.load();
     d.registros = d.registros.filter(r => r.id !== id);
@@ -875,7 +874,7 @@ function mostrarModo(mode){
   setTimeout(() => {
     const el = mode === 'new'
       ? document.getElementById('setupNome')
-      : document.getElementById('setupIdExisting');   // ← ALTERADO AQUI
+      : document.getElementById('setupIdExisting');
     if (el) el.focus();
   }, 200);
 }
@@ -893,7 +892,7 @@ async function completeSetupNew(){
   const user = { nome, id: selectedId, criadoEm: new Date().toISOString() };
   User.save(user);
   Names.set(selectedId, nome);
-  await Storage.saveName(selectedId, nome);   // ← com await, e função async
+  await Storage.saveName(selectedId, nome);
 
   const oldKey = 'tafPRF_v1';
   const newKey = `tafPRF_data_${selectedId}`;
@@ -910,6 +909,8 @@ async function completeSetupNew(){
 /* ============================================================ ENTRAR COM ID EXISTENTE ============================================================ */
 async function completeSetupExisting(){
   const id = document.getElementById('setupIdExisting').value.trim();
+  const nomeManual = (document.getElementById('setupNomeExisting').value || '').trim();
+
   if (!/^\d{3}$/.test(id)){
     alert('O ID deve ter exatamente 3 números.');
     return;
@@ -919,24 +920,34 @@ async function completeSetupExisting(){
   btn.disabled = true;
   btn.textContent = 'Verificando…';
 
-  // 1. Nome local
-  let nome = Names.get(id);
+  let nome = null;
 
-  // 2. Se não tem, busca na nuvem
+  // 1. Se digitou nome manual → usa, salva local + nuvem
+  if (nomeManual.length >= 2){
+    nome = nomeManual;
+    Names.set(id, nome);
+    await Storage.saveName(id, nome);
+  }
+
+  // 2. Local — só aceita se NÃO for "Atleta XXX"
+  if (!nome){
+    const local = Names.get(id);
+    if (local && !local.startsWith('Atleta ')) nome = local;
+  }
+
+  // 3. Nuvem — se ainda não tem
   if (!nome){
     const cloudNome = await Storage.getCloudName(id);
-    if (cloudNome){
+    if (cloudNome && !cloudNome.startsWith('Atleta ')){
       nome = cloudNome;
-      Names.set(id, nome);   // guarda local para próximas aberturas
+      Names.set(id, nome);
     }
   }
 
-  // 3. Fallback genérico
+  // 4. Fallback
   if (!nome) nome = `Atleta ${id}`;
 
   User.save({ nome, id, criadoEm: new Date().toISOString() });
-
-  // 4. Carrega os registros
   await Storage.fetchFromCloud();
 
   btn.disabled = false;
@@ -946,6 +957,7 @@ async function completeSetupExisting(){
   document.getElementById('app').classList.add('ready');
   showApp();
 }
+
 /* ============================================================ FLUXO ============================================================ */
 function showApp(){
   const u = User.get();
@@ -953,9 +965,7 @@ function showApp(){
   document.getElementById('app').classList.add('ready');
 
   const avatar = document.getElementById('avatar');
-  // Se veio do registro de nomes → inicial do nome
-  // Se é "Atleta XXX" → inicial do ID
-  const inicial = Names.get(u.id)
+  const inicial = (u.nome && !u.nome.startsWith('Atleta '))
     ? u.nome.charAt(0).toUpperCase()
     : u.id.charAt(0);
   avatar.textContent = inicial;
@@ -969,6 +979,7 @@ function showApp(){
       renderIdOptions();
       mostrarModo('existing');
       document.getElementById('setupIdExisting').value = '';
+      document.getElementById('setupNomeExisting').value = '';
     }
   };
   renderAll();
@@ -993,7 +1004,7 @@ document.getElementById('setupIdExisting').addEventListener('input', e => {
   e.target.value = e.target.value.replace(/\D/g, '').slice(0, 3);
 });
 document.getElementById('setupIdExisting').addEventListener('keydown', e => {
-  if (e.key === 'Enter') completeSetupExisting();
+  if (e.key === 'Enter') document.getElementById('btnEntrar').click();
 });
 
 /* ============================================================ BOOT ============================================================ */
