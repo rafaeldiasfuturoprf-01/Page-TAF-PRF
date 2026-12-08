@@ -478,6 +478,7 @@ const Storage = {
   async saveName(id, nome){
     const payload = JSON.stringify({ action: 'setName', userId: id, nome: nome });
     let ok = false;
+    let recusado = false;   // o servidor respondeu e disse "erro": reenviar às cegas não adianta
 
     try {
       const response = await fetch(API_URL, {
@@ -490,6 +491,7 @@ const Storage = {
       try {
         const r = JSON.parse(text);
         ok = r.status === 'success';
+        recusado = !ok;
       } catch(e){
         this._log('SETNAME-PARSE', 'resposta não-JSON');
       }
@@ -497,7 +499,9 @@ const Storage = {
       this._log('SETNAME-ERRO', String(e));
     }
 
-    if (!ok){
+    // Fallback no-cors só quando não houve resposta legível (rede/CORS).
+    // A resposta é opaca, então NÃO dá para saber se funcionou: confirma lendo o nome na nuvem.
+    if (!ok && !recusado){
       try {
         this._log('SETNAME-NOCORS', 'enviando fallback');
         await fetch(API_URL, {
@@ -506,7 +510,9 @@ const Storage = {
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: payload
         });
-        ok = true;
+        await new Promise(r => setTimeout(r, 1200));
+        const cloud = await this.getCloudName(id);
+        ok = !!cloud && cloud.toLowerCase() === String(nome).replace(/^[=+\-@\s]+/, '').trim().slice(0, 60).toLowerCase();
       } catch (e) {
         this._log('SETNAME-NOCORS-ERRO', String(e));
       }
@@ -517,12 +523,30 @@ const Storage = {
       pend[id] = nome;
       localStorage.setItem('tafPRF_names_pending', JSON.stringify(pend));
       this._log('SETNAME-PENDENTE', `id=${id} guardado para reenvio`);
-    } else if (pend[id]){
-      delete pend[id];
-      localStorage.setItem('tafPRF_names_pending', JSON.stringify(pend));
+    } else {
+      if (pend[id]){
+        delete pend[id];
+        localStorage.setItem('tafPRF_names_pending', JSON.stringify(pend));
+      }
+      localStorage.setItem(`tafPRF_name_synced_${id}`, nome);
     }
 
     return ok;
+  },
+
+  // Garante que o nome do aparelho esteja na aba Usuarios (cobre perfis antigos ou que falharam antes)
+  async ensureNameInCloud(){
+    const u = User.get();
+    if (!u) return;
+    const nome = Names.get(u.id) || u.nome;
+    if (!nome || nome.startsWith('Atleta ')) return;
+    if (localStorage.getItem(`tafPRF_name_synced_${u.id}`) === nome) return;
+    const cloud = await this.getCloudName(u.id);
+    if (cloud && cloud.toLowerCase() === nome.trim().toLowerCase()){
+      localStorage.setItem(`tafPRF_name_synced_${u.id}`, nome);
+      return;
+    }
+    if (!cloud) await this.saveName(u.id, nome);   // só preenche se estiver vazio; nunca sobrescreve outro nome
   },
 
   async getCloudName(id){
@@ -1083,6 +1107,7 @@ document.getElementById('setupIdExisting').addEventListener('keydown', e => {
 
   const dataPromise = (async () => {
     await Storage.flushPendingNames();
+    await Storage.ensureNameInCloud();
     if (User.get()) await Storage.sync();
   })();
 
